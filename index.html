@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#00081a">
+<title>JARVIS AI</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@300;400;600;700;900&family=Rajdhani:wght@300;400;500;600&display=swap');
+
+  :root {
+    --arc: #00d4ff;
+    --arc-dim: rgba(0,212,255,0.15);
+    --arc-glow: rgba(0,212,255,0.4);
+    --gold: #ffd166;
+    --bg: #00081a;
+    --bg2: #000d24;
+    --text: #c8eeff;
+    --danger: #ff4466;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  html, body {
+    width:100%; height:100%; overflow:hidden;
+    background: var(--bg);
+    font-family: 'Rajdhani', sans-serif;
+    color: var(--text);
+    user-select: none;
+  }
+
+  /* ─── SCANLINES ─── */
+  body::before {
+    content:'';
+    position:fixed; inset:0; z-index:9999;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events:none;
+  }
+
+  /* ─── GRID BG ─── */
+  .grid-bg {
+    position:fixed; inset:0; z-index:0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+    animation: gridShift 20s linear infinite;
+  }
+  @keyframes gridShift { from{background-position:0 0} to{background-position:60px 60px} }
+
+  /* ─── CORNER DECORATIONS ─── */
+  .corner { position:fixed; z-index:1; width:80px; height:80px; }
+  .corner::before, .corner::after { content:''; position:absolute; background:var(--arc); }
+  .corner::before { width:2px; height:40px; }
+  .corner::after { width:40px; height:2px; }
+  .corner.tl { top:16px; left:16px; }
+  .corner.tl::before { top:0; left:0; }
+  .corner.tl::after { top:0; left:0; }
+  .corner.tr { top:16px; right:16px; transform:scaleX(-1); }
+  .corner.tr::before { top:0; left:0; }
+  .corner.tr::after { top:0; left:0; }
+  .corner.bl { bottom:16px; left:16px; transform:scaleY(-1); }
+  .corner.bl::before { top:0; left:0; }
+  .corner.bl::after { top:0; left:0; }
+  .corner.br { bottom:16px; right:16px; transform:scale(-1); }
+  .corner.br::before { top:0; left:0; }
+  .corner.br::after { top:0; left:0; }
+
+  /* ─── HUD TEXT ─── */
+  .hud-top {
+    position:fixed; top:24px; left:50%; transform:translateX(-50%);
+    z-index:10; text-align:center;
+  }
+  .hud-top .title {
+    font-family:'Orbitron',sans-serif;
+    font-size:clamp(18px,4vw,28px);
+    font-weight:700;
+    color:var(--arc);
+    letter-spacing:8px;
+    text-shadow: 0 0 20px var(--arc), 0 0 40px var(--arc-glow);
+  }
+  .hud-top .subtitle {
+    font-size:11px;
+    letter-spacing:4px;
+    color:rgba(0,212,255,0.5);
+    margin-top:4px;
+  }
+
+  .hud-status {
+    position:fixed; bottom:32px; left:50%; transform:translateX(-50%);
+    z-index:10; text-align:center; min-width:280px;
+  }
+  .hud-status .status-text {
+    font-family:'Orbitron',sans-serif;
+    font-size:12px;
+    letter-spacing:3px;
+    color:rgba(0,212,255,0.6);
+    transition: color 0.3s;
+  }
+  .hud-status .status-text.active { color:var(--arc); }
+  .hud-status .hint {
+    font-size:11px;
+    letter-spacing:2px;
+    color:rgba(0,212,255,0.35);
+    margin-top:8px;
+  }
+
+  /* ─── ORBE SCREEN ─── */
+  #orb-screen {
+    position:fixed; inset:0; z-index:5;
+    display:flex; align-items:center; justify-content:center;
+    flex-direction:column;
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+  #orb-screen.hidden { opacity:0; transform:scale(1.1); pointer-events:none; }
+
+  /* ─── THE ORB ─── */
+  .orb-wrapper {
+    position:relative;
+    width: clamp(220px, 50vw, 320px);
+    height: clamp(220px, 50vw, 320px);
+    cursor:pointer;
+  }
+
+  .orb {
+    position:absolute; inset:0;
+    border-radius:50%;
+    background: radial-gradient(circle at 35% 35%,
+      rgba(0,212,255,0.35) 0%,
+      rgba(0,100,180,0.25) 40%,
+      rgba(0,10,40,0.9) 80%,
+      rgba(0,5,20,1) 100%
+    );
+    box-shadow:
+      0 0 40px rgba(0,212,255,0.3),
+      0 0 80px rgba(0,212,255,0.15),
+      0 0 120px rgba(0,212,255,0.08),
+      inset 0 0 40px rgba(0,212,255,0.1);
+    animation: orbBreath 4s ease-in-out infinite;
+    transition: box-shadow 0.3s;
+  }
+
+  .orb.listening {
+    box-shadow:
+      0 0 60px rgba(0,212,255,0.7),
+      0 0 120px rgba(0,212,255,0.4),
+      0 0 200px rgba(0,212,255,0.2),
+      inset 0 0 60px rgba(0,212,255,0.3);
+    animation: orbPulse 0.8s ease-in-out infinite;
+  }
+  .orb.speaking {
+    box-shadow:
+      0 0 60px rgba(255,209,102,0.7),
+      0 0 120px rgba(255,209,102,0.4),
+      0 0 200px rgba(255,209,102,0.15),
+      inset 0 0 60px rgba(255,209,102,0.2);
+    animation: orbSpeak 0.4s ease-in-out infinite;
+  }
+
+  @keyframes orbBreath {
+    0%,100% { transform:scale(1); }
+    50% { transform:scale(1.04); }
+  }
+  @keyframes orbPulse {
+    0%,100% { transform:scale(1.02); }
+    50% { transform:scale(1.08); }
+  }
+  @keyframes orbSpeak {
+    0%,100% { transform:scale(1.02); }
+    50% { transform:scale(1.06); }
+  }
+
+  /* Inner rotating rings */
+  .orb-ring {
+    position:absolute; border-radius:50%;
+    border: 1px solid rgba(0,212,255,0.2);
+  }
+  .orb-ring:nth-child(1) {
+    inset:15%; border-color:rgba(0,212,255,0.3);
+    animation: ringRotate 8s linear infinite;
+  }
+  .orb-ring:nth-child(2) {
+    inset:30%; border-color:rgba(0,212,255,0.2);
+    animation: ringRotate 12s linear infinite reverse;
+  }
+  .orb-ring:nth-child(3) {
+    inset:42%; border-color:rgba(255,209,102,0.25);
+    animation: ringRotate 6s linear infinite;
+  }
+
+  @keyframes ringRotate { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+
+  /* Orb core glow */
+  .orb-core {
+    position:absolute;
+    inset:40%;
+    border-radius:50%;
+    background: radial-gradient(circle, rgba(0,212,255,0.9) 0%, rgba(0,212,255,0.1) 60%, transparent 100%);
+    animation: coreGlow 2s ease-in-out infinite;
+  }
+  @keyframes coreGlow {
+    0%,100% { opacity:0.6; transform:scale(1); }
+    50% { opacity:1; transform:scale(1.2); }
+  }
+
+  /* Orbit particle */
+  .orb-particle {
+    position:absolute; inset:-20px;
+    border-radius:50%;
+    animation: particleOrbit 5s linear infinite;
+  }
+  .orb-particle::after {
+    content:'';
+    position:absolute;
+    top:50%; left:0;
+    width:6px; height:6px;
+    border-radius:50%;
+    background:var(--arc);
+    box-shadow: 0 0 10px var(--arc);
+    transform:translateY(-50%);
+  }
+  .orb-particle:nth-child(5) { animation-duration:5s; }
+  .orb-particle:nth-child(6) { animation-duration:7s; animation-delay:-2s; }
+  .orb-particle:nth-child(6)::after { background:var(--gold); box-shadow:0 0 10px var(--gold); top:0; left:50%; transform:translateX(-50%); }
+
+  @keyframes particleOrbit { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+
+  /* Waveform around orb when speaking */
+  .orb-waves {
+    position:absolute; inset:-30px;
+    border-radius:50%;
+    border: 2px solid transparent;
+    animation: waveExpand 2s ease-out infinite;
+    opacity:0;
+  }
+  .orb.speaking ~ .orb-waves,
+  .orb.listening ~ .orb-waves { opacity:1; border-color:var(--arc); }
+  .orb-waves:nth-child(7) { animation-delay:0s; }
+  .orb-waves:nth-child(8) { animation-delay:0.6s; }
+  .orb-waves:nth-child(9) { animation-delay:1.2s; }
+  @keyframes waveExpand {
+    0% { transform:scale(1); opacity:0.6; }
+    100% { transform:scale(1.4); opacity:0; }
+  }
+
+  /* Tap label */
+  .orb-label {
+    position:absolute; bottom:-50px; left:50%; transform:translateX(-50%);
+    font-family:'Orbitron',sans-serif;
+    font-size:10px; letter-spacing:3px;
+    color:rgba(0,212,255,0.5);
+    white-space:nowrap;
+    animation: blink 2s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:0.5} 50%{opacity:1} }
+
+  /* Transcript bubble */
+  .orb-transcript {
+    margin-top:70px;
+    max-width: min(360px, 85vw);
+    text-align:center;
+    min-height:60px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .transcript-bubble {
+    background: rgba(0,20,50,0.8);
+    border: 1px solid rgba(0,212,255,0.2);
+    border-radius:16px;
+    padding:12px 20px;
+    font-size:14px;
+    line-height:1.5;
+    color:var(--text);
+    backdrop-filter:blur(10px);
+    opacity:0;
+    transform:translateY(10px);
+    transition: opacity 0.4s, transform 0.4s;
+    font-family:'Rajdhani',sans-serif;
+    letter-spacing:0.5px;
+  }
+  .transcript-bubble.visible { opacity:1; transform:translateY(0); }
+
+  /* ─── MIC BUTTON ─── */
+  .mic-btn {
+    margin-top:40px;
+    width:72px; height:72px;
+    border-radius:50%;
+    border: 2px solid var(--arc);
+    background: rgba(0,212,255,0.08);
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition: all 0.3s;
+    box-shadow: 0 0 20px rgba(0,212,255,0.2);
+    position:relative;
+  }
+  .mic-btn:hover { background:rgba(0,212,255,0.15); box-shadow:0 0 30px rgba(0,212,255,0.4); }
+  .mic-btn.recording {
+    border-color:var(--danger);
+    background:rgba(255,68,102,0.1);
+    box-shadow:0 0 30px rgba(255,68,102,0.4);
+    animation:micPulse 1s ease-in-out infinite;
+  }
+  @keyframes micPulse {
+    0%,100%{box-shadow:0 0 20px rgba(255,68,102,0.4)}
+    50%{box-shadow:0 0 40px rgba(255,68,102,0.7)}
+  }
+  .mic-btn svg { width:28px; height:28px; }
+
+  /* ─── CHAT SCREEN ─── */
+  #chat-screen {
+    position:fixed; inset:0; z-index:6;
+    display:flex; flex-direction:column;
+    opacity:0; pointer-events:none;
+    transform:translateY(30px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+  #chat-screen.visible { opacity:1; pointer-events:all; transform:translateY(0); }
+
+  /* Chat header */
+  .chat-header {
+    padding: env(safe-area-inset-top, 16px) 20px 12px;
+    padding-top: max(env(safe-area-inset-top), 50px);
+    display:flex; align-items:center; gap:12px;
+    border-bottom:1px solid rgba(0,212,255,0.1);
+    background: rgba(0,8,26,0.95);
+    backdrop-filter:blur(20px);
+    flex-shrink:0;
+  }
+  .chat-orb-mini {
+    width:38px; height:38px; border-radius:50%;
+    background: radial-gradient(circle at 35% 35%, rgba(0,212,255,0.5), rgba(0,50,100,0.8));
+    box-shadow:0 0 15px rgba(0,212,255,0.4);
+    flex-shrink:0;
+    animation:orbBreath 4s ease-in-out infinite;
+  }
+  .chat-header-info { flex:1; }
+  .chat-header-name {
+    font-family:'Orbitron',sans-serif;
+    font-size:14px; font-weight:700;
+    color:var(--arc); letter-spacing:3px;
+  }
+  .chat-header-status {
+    font-size:11px; color:rgba(0,212,255,0.5);
+    letter-spacing:2px;
+  }
+  .chat-back-btn {
+    padding:8px; cursor:pointer;
+    color:rgba(0,212,255,0.6);
+    border:none; background:none;
+    font-size:20px; transition:color 0.2s;
+  }
+  .chat-back-btn:hover { color:var(--arc); }
+
+  /* Nav tabs */
+  .chat-nav {
+    display:flex;
+    border-bottom:1px solid rgba(0,212,255,0.1);
+    background:rgba(0,8,26,0.9);
+    flex-shrink:0;
+    overflow-x:auto;
+  }
+  .chat-nav::-webkit-scrollbar { display:none; }
+  .nav-tab {
+    flex:1; min-width:70px;
+    padding:10px 4px;
+    text-align:center;
+    font-family:'Orbitron',sans-serif;
+    font-size:9px; letter-spacing:1px;
+    color:rgba(0,212,255,0.4);
+    cursor:pointer;
+    border-bottom:2px solid transparent;
+    transition:all 0.3s;
+    white-space:nowrap;
+  }
+  .nav-tab.active { color:var(--arc); border-bottom-color:var(--arc); }
+  .nav-tab span { display:block; font-size:18px; margin-bottom:3px; }
+
+  /* Tab panels */
+  .tab-panel { display:none; flex:1; overflow:hidden; flex-direction:column; }
+  .tab-panel.active { display:flex; }
+
+  /* ─── CHAT PANEL ─── */
+  .messages {
+    flex:1; overflow-y:auto; padding:16px;
+    display:flex; flex-direction:column; gap:12px;
+    scroll-behavior:smooth;
+  }
+  .messages::-webkit-scrollbar { width:2px; }
+  .messages::-webkit-scrollbar-thumb { background:rgba(0,212,255,0.3); border-radius:2px; }
+
+  .msg {
+    display:flex; gap:8px; animation:msgIn 0.4s ease;
+    max-width:85%;
+  }
+  @keyframes msgIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  .msg.user { align-self:flex-end; flex-direction:row-reverse; }
+  .msg.jarvis { align-self:flex-start; }
+
+  .msg-avatar {
+    width:28px; height:28px; border-radius:50%; flex-shrink:0;
+    background:radial-gradient(circle at 35% 35%, rgba(0,212,255,0.5), rgba(0,50,100,0.8));
+    box-shadow:0 0 10px rgba(0,212,255,0.3);
+    display:flex; align-items:center; justify-content:center;
+    font-size:10px; color:var(--arc);
+  }
+
+  .msg-bubble {
+    padding:10px 14px;
+    border-radius:16px;
+    font-size:14px; line-height:1.5;
+    letter-spacing:0.3px;
+  }
+  .msg.jarvis .msg-bubble {
+    background:rgba(0,20,50,0.8);
+    border:1px solid rgba(0,212,255,0.2);
+    border-top-left-radius:4px;
+    color:var(--text);
+  }
+  .msg.user .msg-bubble {
+    background:rgba(0,212,255,0.12);
+    border:1px solid rgba(0,212,255,0.3);
+    border-top-right-radius:4px;
+    color:#e0f7ff;
+  }
+
+  /* typing indicator */
+  .typing-dots { display:flex; gap:4px; align-items:center; padding:4px 0; }
+  .typing-dots span {
+    width:6px; height:6px; border-radius:50%;
+    background:var(--arc); opacity:0.4;
+    animation:dot 1.2s ease-in-out infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay:0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay:0.4s; }
+  @keyframes dot { 0%,80%,100%{opacity:0.4;transform:scale(1)} 40%{opacity:1;transform:scale(1.3)} }
+
+  /* Chat input */
+  .chat-input-area {
+    padding:12px 16px;
+    padding-bottom: max(env(safe-area-inset-bottom), 16px);
+    background:rgba(0,8,26,0.95);
+    border-top:1px solid rgba(0,212,255,0.1);
+    display:flex; gap:10px; align-items:flex-end;
+    flex-shrink:0;
+  }
+  .chat-input {
+    flex:1;
+    background:rgba(0,20,50,0.6);
+    border:1px solid rgba(0,212,255,0.2);
+    border-radius:20px;
+    padding:10px 16px;
+    color:var(--text);
+    font-family:'Rajdhani',sans-serif;
+    font-size:15px;
+    outline:none;
+    resize:none;
+    max-height:120px;
+    line-height:1.4;
+    transition:border-color 0.3s;
+  }
+  .chat-input:focus { border-color:rgba(0,212,255,0.5); }
+  .chat-input::placeholder { color:rgba(0,212,255,0.3); }
+
+  .send-btn, .chat-mic-btn {
+    width:42px; height:42px; border-radius:50%;
+    border:1px solid rgba(0,212,255,0.3);
+    background:rgba(0,212,255,0.08);
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    color:var(--arc);
+    transition:all 0.3s;
+    flex-shrink:0;
+  }
+  .send-btn:hover, .chat-mic-btn:hover { background:rgba(0,212,255,0.2); }
+  .chat-mic-btn.recording {
+    border-color:var(--danger);
+    background:rgba(255,68,102,0.1);
+    color:var(--danger);
+    animation:micPulse 1s ease-in-out infinite;
+  }
+
+  /* ─── WEATHER PANEL ─── */
+  .weather-panel {
+    flex:1; padding:20px 16px; overflow-y:auto;
+    display:flex; flex-direction:column; gap:16px;
+  }
+  .weather-card {
+    background:rgba(0,20,50,0.6);
+    border:1px solid rgba(0,212,255,0.15);
+    border-radius:20px;
+    padding:24px;
+    text-align:center;
+  }
+  .weather-city {
+    font-family:'Orbitron',sans-serif;
+    font-size:13px; letter-spacing:3px;
+    color:rgba(0,212,255,0.6);
+    margin-bottom:8px;
+  }
+  .weather-temp {
+    font-family:'Orbitron',sans-serif;
+    font-size:64px; font-weight:700;
+    color:var(--arc);
+    text-shadow:0 0 30px rgba(0,212,255,0.5);
+    line-height:1;
+  }
+  .weather-desc {
+    font-size:16px; letter-spacing:2px;
+    color:rgba(0,212,255,0.7);
+    margin-top:8px;
+  }
+  .weather-emoji { font-size:40px; margin:12px 0; }
+  .weather-details {
+    display:grid; grid-template-columns:1fr 1fr 1fr;
+    gap:12px; margin-top:8px;
+  }
+  .weather-detail {
+    background:rgba(0,212,255,0.05);
+    border:1px solid rgba(0,212,255,0.1);
+    border-radius:12px; padding:10px;
+    text-align:center;
+  }
+  .weather-detail-val {
+    font-family:'Orbitron',sans-serif;
+    font-size:16px; color:var(--arc);
+  }
+  .weather-detail-label {
+    font-size:10px; letter-spacing:2px;
+    color:rgba(0,212,255,0.4);
+    margin-top:4px;
+  }
+  .forecast-row {
+    display:flex; gap:10px; overflow-x:auto;
+    padding-bottom:4px;
+  }
+  .forecast-row::-webkit-scrollbar { display:none; }
+  .forecast-item {
+    flex-shrink:0;
+    background:rgba(0,20,50,0.6);
+    border:1px solid rgba(0,212,255,0.1);
+    border-radius:14px; padding:12px 16px;
+    text-align:center; min-width:80px;
+  }
+  .forecast-day { font-size:10px; letter-spacing:2px; color:rgba(0,212,255,0.5); }
+  .forecast-emoji { font-size:22px; margin:6px 0; }
+  .forecast-temp { font-family:'Orbitron',sans-serif; font-size:14px; color:var(--arc); }
+
+  /* ─── TASKS PANEL ─── */
+  .tasks-panel {
+    flex:1; padding:16px; overflow-y:auto;
+    display:flex; flex-direction:column; gap:12px;
+  }
+  .task-add {
+    display:flex; gap:8px;
+  }
+  .task-input {
+    flex:1;
+    background:rgba(0,20,50,0.6);
+    border:1px solid rgba(0,212,255,0.2);
+    border-radius:12px;
+    padding:10px 14px;
+    color:var(--text);
+    font-family:'Rajdhani',sans-serif;
+    font-size:15px;
+    outline:none;
+  }
+  .task-input:focus { border-color:rgba(0,212,255,0.4); }
+  .task-input::placeholder { color:rgba(0,212,255,0.3); }
+  .add-btn {
+    width:42px; height:42px; border-radius:12px;
+    border:1px solid var(--arc);
+    background:rgba(0,212,255,0.1);
+    color:var(--arc); font-size:22px;
+    cursor:pointer; display:flex;
+    align-items:center; justify-content:center;
+    transition:all 0.3s;
+  }
+  .add-btn:hover { background:rgba(0,212,255,0.2); }
+  .task-list { display:flex; flex-direction:column; gap:8px; }
+  .task-item {
+    background:rgba(0,20,50,0.6);
+    border:1px solid rgba(0,212,255,0.15);
+    border-radius:14px; padding:14px 16px;
+    display:flex; align-items:center; gap:12px;
+    animation:msgIn 0.3s ease;
+    transition:opacity 0.3s;
+  }
+  .task-item.done { opacity:0.4; }
+  .task-check {
+    width:20px; height:20px; border-radius:50%;
+    border:2px solid var(--arc);
+    cursor:pointer; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    transition:all 0.3s;
+  }
+  .task-item.done .task-check {
+    background:var(--arc); border-color:var(--arc);
+  }
+  .task-text {
+    flex:1; font-size:14px; color:var(--text);
+    letter-spacing:0.3px;
+  }
+  .task-item.done .task-text { text-decoration:line-through; }
+  .task-del {
+    width:28px; height:28px; border-radius:50%;
+    border:none; background:rgba(255,68,102,0.1);
+    color:var(--danger); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    font-size:14px; transition:all 0.3s;
+  }
+  .task-del:hover { background:rgba(255,68,102,0.2); }
+
+  /* ─── MAP PANEL ─── */
+  .map-panel {
+    flex:1; display:flex; flex-direction:column;
+    padding:16px; gap:12px; overflow:hidden;
+  }
+  .map-search {
+    display:flex; gap:8px;
+  }
+  .map-search-input {
+    flex:1;
+    background:rgba(0,20,50,0.6);
+    border:1px solid rgba(0,212,255,0.2);
+    border-radius:12px;
+    padding:10px 14px;
+    color:var(--text);
+    font-family:'Rajdhani',sans-serif;
+    font-size:15px;
+    outline:none;
+  }
+  .map-search-input:focus { border-color:rgba(0,212,255,0.4); }
+  .map-search-input::placeholder { color:rgba(0,212,255,0.3); }
+  .map-btn {
+    width:42px; height:42px; border-radius:12px;
+    border:1px solid var(--arc);
+    background:rgba(0,212,255,0.1);
+    color:var(--arc); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:all 0.3s; font-size:18px;
+  }
+  .map-btn:hover { background:rgba(0,212,255,0.2); }
+  .map-container {
+    flex:1; border-radius:20px; overflow:hidden;
+    border:1px solid rgba(0,212,255,0.2);
+    position:relative;
+    background: linear-gradient(135deg, #000d24 0%, #001a3d 50%, #000d24 100%);
+    min-height:300px;
+  }
+  .map-placeholder {
+    position:absolute; inset:0;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:12px;
+  }
+  .map-grid {
+    position:absolute; inset:0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.08) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.08) 1px, transparent 1px);
+    background-size:30px 30px;
+  }
+  .map-pin { font-size:40px; position:relative; z-index:1; }
+  .map-text {
+    font-family:'Orbitron',sans-serif;
+    font-size:11px; letter-spacing:3px;
+    color:rgba(0,212,255,0.5);
+    position:relative; z-index:1;
+  }
+  .map-open-btn {
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    background:rgba(0,212,255,0.1);
+    border:1px solid rgba(0,212,255,0.3);
+    border-radius:12px; padding:12px;
+    color:var(--arc); cursor:pointer;
+    font-family:'Orbitron',sans-serif;
+    font-size:11px; letter-spacing:2px;
+    transition:all 0.3s;
+  }
+  .map-open-btn:hover { background:rgba(0,212,255,0.2); }
+
+  /* ─── REMINDERS PANEL ─── */
+  .reminders-panel {
+    flex:1; padding:16px; overflow-y:auto;
+    display:flex; flex-direction:column; gap:12px;
+  }
+  .reminder-add { display:flex; flex-direction:column; gap:8px; }
+  .reminder-row { display:flex; gap:8px; }
+  .reminder-item {
+    background:rgba(0,20,50,0.6);
+    border:1px solid rgba(0,212,255,0.15);
+    border-radius:14px; padding:14px 16px;
+    display:flex; align-items:center; gap:12px;
+    animation:msgIn 0.3s ease;
+  }
+  .reminder-icon { font-size:20px; flex-shrink:0; }
+  .reminder-info { flex:1; }
+  .reminder-title { font-size:14px; color:var(--text); }
+  .reminder-time { font-size:11px; letter-spacing:1px; color:rgba(0,212,255,0.5); margin-top:2px; }
+  .reminder-del {
+    width:28px; height:28px; border-radius:50%;
+    border:none; background:rgba(255,68,102,0.1);
+    color:var(--danger); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    font-size:14px; transition:all 0.3s;
+  }
+
+  /* Typing cursor */
+  .typing-cursor {
+    display:inline-block; width:2px; height:14px;
+    background:var(--arc); margin-left:2px;
+    animation:cursorBlink 0.8s ease-in-out infinite;
+    vertical-align:middle;
+  }
+  @keyframes cursorBlink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* Loading spinner */
+  .spinner {
+    width:20px; height:20px; border-radius:50%;
+    border:2px solid rgba(0,212,255,0.2);
+    border-top-color:var(--arc);
+    animation:spin 0.8s linear infinite;
+  }
+  @keyframes spin { to{transform:rotate(360deg)} }
+</style>
+</head>
+<body>
+
+<div class="grid-bg"></div>
+<div class="corner tl"></div>
+<div class="corner tr"></div>
+<div class="corner bl"></div>
+<div class="corner br"></div>
+
+<!-- HUD -->
+<div class="hud-top">
+  <div class="title">J.A.R.V.I.S</div>
+  <div class="subtitle">JUST A RATHER VERY INTELLIGENT SYSTEM</div>
+</div>
+
+<!-- ORB SCREEN -->
+<div id="orb-screen">
+  <div class="orb-wrapper">
+    <div class="orb" id="mainOrb">
+      <div class="orb-ring"></div>
+      <div class="orb-ring"></div>
+      <div class="orb-ring"></div>
+      <div class="orb-core"></div>
+    </div>
+    <div class="orb-particle"></div>
+    <div class="orb-particle"></div>
+    <div class="orb-waves"></div>
+    <div class="orb-waves"></div>
+    <div class="orb-waves"></div>
+    <div class="orb-label">TOCA PARA HABLAR</div>
+  </div>
+
+  <div class="orb-transcript">
+    <div class="transcript-bubble" id="transcriptBubble"></div>
+  </div>
+
+  <button class="mic-btn" id="orbMicBtn" onclick="toggleOrbMic()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--arc)">
+      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+      <line x1="12" y1="19" x2="12" y2="23"/>
+      <line x1="8" y1="23" x2="16" y2="23"/>
+    </svg>
+  </button>
+</div>
+
+<div class="hud-status">
+  <div class="status-text" id="statusText">SISTEMA EN ESPERA</div>
+  <div class="hint" id="hintText">Di "JARVIS INICIAR OPERACIONES" para abrir el panel completo</div>
+</div>
+
+<!-- CHAT SCREEN -->
+<div id="chat-screen">
+  <!-- Header -->
+  <div class="chat-header">
+    <button class="chat-back-btn" onclick="backToOrb()">‹</button>
+    <div class="chat-orb-mini"></div>
+    <div class="chat-header-info">
+      <div class="chat-header-name">JARVIS</div>
+      <div class="chat-header-status" id="chatStatus">● ONLINE</div>
+    </div>
+    <button class="chat-mic-btn" id="chatMicBtn" onclick="toggleChatMic()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        <line x1="12" y1="19" x2="12" y2="23"/>
+        <line x1="8" y1="23" x2="16" y2="23"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Nav -->
+  <div class="chat-nav">
+    <div class="nav-tab active" onclick="switchTab('chat')" data-tab="chat"><span>💬</span>CHAT</div>
+    <div class="nav-tab" onclick="switchTab('weather')" data-tab="weather"><span>🌤</span>CLIMA</div>
+    <div class="nav-tab" onclick="switchTab('tasks')" data-tab="tasks"><span>✅</span>TAREAS</div>
+    <div class="nav-tab" onclick="switchTab('map')" data-tab="map"><span>🗺</span>MAPA</div>
+    <div class="nav-tab" onclick="switchTab('reminders')" data-tab="reminders"><span>🔔</span>AVISOS</div>
+  </div>
+
+  <!-- CHAT TAB -->
+  <div class="tab-panel active" id="tab-chat">
+    <div class="messages" id="messages">
+      <div class="msg jarvis">
+        <div class="msg-avatar">J</div>
+        <div class="msg-bubble">Sistemas iniciados. Bienvenido de nuevo. ¿En qué puedo asistirte hoy?</div>
+      </div>
+    </div>
+    <div class="chat-input-area">
+      <textarea class="chat-input" id="chatInput" placeholder="Escribe un mensaje..." rows="1"
+        oninput="autoResize(this)" onkeydown="handleEnter(event)"></textarea>
+      <button class="send-btn" onclick="sendMessage()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- WEATHER TAB -->
+  <div class="tab-panel" id="tab-weather">
+    <div class="weather-panel">
+      <div class="weather-card">
+        <div class="weather-city">MADRID, ESPAÑA</div>
+        <div class="weather-emoji">☀️</div>
+        <div class="weather-temp">24°</div>
+        <div class="weather-desc">CIELOS DESPEJADOS</div>
+        <div class="weather-details">
+          <div class="weather-detail">
+            <div class="weather-detail-val">62%</div>
+            <div class="weather-detail-label">HUMEDAD</div>
+          </div>
+          <div class="weather-detail">
+            <div class="weather-detail-val">18km/h</div>
+            <div class="weather-detail-label">VIENTO</div>
+          </div>
+          <div class="weather-detail">
+            <div class="weather-detail-val">12</div>
+            <div class="weather-detail-label">UV INDEX</div>
+          </div>
+        </div>
+      </div>
+      <div class="forecast-row">
+        <div class="forecast-item"><div class="forecast-day">LUN</div><div class="forecast-emoji">☀️</div><div class="forecast-temp">26°</div></div>
+        <div class="forecast-item"><div class="forecast-day">MAR</div><div class="forecast-emoji">⛅</div><div class="forecast-temp">22°</div></div>
+        <div class="forecast-item"><div class="forecast-day">MIÉ</div><div class="forecast-emoji">🌧</div><div class="forecast-temp">18°</div></div>
+        <div class="forecast-item"><div class="forecast-day">JUE</div><div class="forecast-emoji">⛅</div><div class="forecast-temp">21°</div></div>
+        <div class="forecast-item"><div class="forecast-day">VIE</div><div class="forecast-emoji">☀️</div><div class="forecast-temp">25°</div></div>
+        <div class="forecast-item"><div class="forecast-day">SÁB</div><div class="forecast-emoji">☀️</div><div class="forecast-temp">28°</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TASKS TAB -->
+  <div class="tab-panel" id="tab-tasks">
+    <div class="tasks-panel">
+      <div class="task-add">
+        <input class="task-input" id="taskInput" placeholder="Nueva tarea..." onkeydown="if(event.key==='Enter')addTask()">
+        <button class="add-btn" onclick="addTask()">+</button>
+      </div>
+      <div class="task-list" id="taskList">
+        <div class="task-item" id="task-0">
+          <div class="task-check" onclick="toggleTask(0)"></div>
+          <span class="task-text">Revisar informes del sistema</span>
+          <button class="task-del" onclick="deleteTask(0)">✕</button>
+        </div>
+        <div class="task-item" id="task-1">
+          <div class="task-check" onclick="toggleTask(1)"></div>
+          <span class="task-text">Actualizar protocolos de seguridad</span>
+          <button class="task-del" onclick="deleteTask(1)">✕</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAP TAB -->
+  <div class="tab-panel" id="tab-map">
+    <div class="map-panel">
+      <div class="map-search">
+        <input class="map-search-input" id="mapInput" placeholder="Buscar lugar..." onkeydown="if(event.key==='Enter')openMap()">
+        <button class="map-btn" onclick="openMap()">🔍</button>
+      </div>
+      <div class="map-container">
+        <div class="map-grid"></div>
+        <div class="map-placeholder">
+          <div class="map-pin">📍</div>
+          <div class="map-text">LOCALIZACIÓN DISPONIBLE</div>
+        </div>
+      </div>
+      <button class="map-open-btn" onclick="openGoogleMaps()">
+        🗺 ABRIR EN GOOGLE MAPS
+      </button>
+    </div>
+  </div>
+
+  <!-- REMINDERS TAB -->
+  <div class="tab-panel" id="tab-reminders">
+    <div class="reminders-panel">
+      <div class="reminder-add">
+        <div class="reminder-row">
+          <input class="task-input" id="reminderText" placeholder="Recordatorio..." style="flex:1">
+          <input type="time" id="reminderTime" class="task-input" style="width:110px">
+        </div>
+        <button class="map-open-btn" onclick="addReminder()" style="padding:10px">
+          + AÑADIR RECORDATORIO
+        </button>
+      </div>
+      <div id="reminderList">
+        <div class="reminder-item">
+          <div class="reminder-icon">🔔</div>
+          <div class="reminder-info">
+            <div class="reminder-title">Reunión con el equipo</div>
+            <div class="reminder-time">09:00 · HOY</div>
+          </div>
+          <button class="reminder-del" onclick="this.parentElement.remove()">✕</button>
+        </div>
+        <div class="reminder-item">
+          <div class="reminder-icon">💊</div>
+          <div class="reminder-info">
+            <div class="reminder-title">Tomar medicación</div>
+            <div class="reminder-time">14:00 · DIARIO</div>
+          </div>
+          <button class="reminder-del" onclick="this.parentElement.remove()">✕</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── STATE ───
+let orbRecording = false;
+let chatRecording = false;
+let recognition = null;
+let taskCounter = 2;
+let chatHistory = [];
+const API_URL = "https://api.anthropic.com/v1/messages";
+
+// Speech synthesis
+const synth = window.speechSynthesis;
+
+function speak(text) {
+  synth.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'es-ES';
+  utter.rate = 0.95;
+  utter.pitch = 0.85;
+  utter.volume = 1;
+  const voices = synth.getVoices();
+  const esVoice = voices.find(v => v.lang.startsWith('es') && v.name.includes('Google'))
+                || voices.find(v => v.lang.startsWith('es'));
+  if (esVoice) utter.voice = esVoice;
+  utter.onstart = () => {
+    document.getElementById('mainOrb').classList.add('speaking');
+  };
+  utter.onend = () => {
+    document.getElementById('mainOrb').classList.remove('speaking');
+    setStatus('ESPERANDO INSTRUCCIONES');
+  };
+  synth.speak(utter);
+}
+
+// ─── SPEECH RECOGNITION SETUP ───
+function createRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  const r = new SR();
+  r.lang = 'es-ES';
+  r.continuous = false;
+  r.interimResults = true;
+  return r;
+}
+
+// ─── ORB MIC ───
+function toggleOrbMic() {
+  if (orbRecording) {
+    stopOrbMic();
+  } else {
+    startOrbMic();
+  }
+}
+
+function startOrbMic() {
+  recognition = createRecognition();
+  if (!recognition) {
+    showTranscript('Reconocimiento de voz no disponible en este navegador.');
+    return;
+  }
+
+  orbRecording = true;
+  document.getElementById('orbMicBtn').classList.add('recording');
+  document.getElementById('mainOrb').classList.add('listening');
+  setStatus('ESCUCHANDO...');
+  setHint('');
+
+  let finalTranscript = '';
+
+  recognition.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) {
+        finalTranscript += e.results[i][0].transcript;
+      } else {
+        interim += e.results[i][0].transcript;
+      }
+    }
+    showTranscript(finalTranscript || interim);
+  };
+
+  recognition.onend = () => {
+    orbRecording = false;
+    document.getElementById('orbMicBtn').classList.remove('recording');
+    document.getElementById('mainOrb').classList.remove('listening');
+    if (finalTranscript.trim()) {
+      processOrbCommand(finalTranscript.trim());
+    } else {
+      setStatus('SISTEMA EN ESPERA');
+      setHint('Di "JARVIS INICIAR OPERACIONES" para abrir el panel completo');
+    }
+  };
+
+  recognition.onerror = () => {
+    orbRecording = false;
+    document.getElementById('orbMicBtn').classList.remove('recording');
+    document.getElementById('mainOrb').classList.remove('listening');
+    setStatus('ERROR DE MICRÓFONO');
+    setTimeout(() => setStatus('SISTEMA EN ESPERA'), 2000);
+  };
+
+  recognition.start();
+}
+
+function stopOrbMic() {
+  if (recognition) recognition.stop();
+}
+
+function processOrbCommand(text) {
+  const lower = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  showTranscript('Tú: ' + text);
+
+  // Check for activation command
+  if (
+    lower.includes('iniciar operaciones') ||
+    lower.includes('abrir panel') ||
+    lower.includes('abrir sistema') ||
+    lower.includes('iniciar sistema')
+  ) {
+    setStatus('INICIANDO OPERACIONES...');
+    speak('Iniciando operaciones. Panel de control activado.');
+    setTimeout(() => openChatScreen(), 1200);
+    return;
+  }
+
+  // Otherwise answer via API
+  setStatus('PROCESANDO...');
+  askJarvisOrb(text);
+}
+
+async function askJarvisOrb(question) {
+  document.getElementById('mainOrb').classList.add('speaking');
+  setStatus('PROCESANDO...');
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: 'Eres JARVIS, el asistente de IA de Iron Man. Responde siempre en español de forma concisa, inteligente y ligeramente formal pero amigable. Máximo 2-3 frases. No uses emojis.',
+        messages: [{ role: 'user', content: question }]
+      })
+    });
+    const data = await response.json();
+    const reply = data.content?.map(b => b.text || '').join('') || 'No pude procesar esa solicitud.';
+    showTranscript('JARVIS: ' + reply);
+    setStatus('RESPONDIENDO');
+    speak(reply);
+  } catch (e) {
+    const fallback = 'Disculpa, hay un problema de conectividad.';
+    showTranscript('JARVIS: ' + fallback);
+    speak(fallback);
+  }
+}
+
+function showTranscript(text) {
+  const el = document.getElementById('transcriptBubble');
+  el.textContent = text;
+  el.classList.add('visible');
+  setTimeout(() => el.classList.remove('visible'), 6000);
+}
+
+function setStatus(text) {
+  const el = document.getElementById('statusText');
+  el.textContent = text;
+  el.classList.toggle('active', text !== 'SISTEMA EN ESPERA');
+}
+function setHint(text) {
+  document.getElementById('hintText').textContent = text;
+}
+
+// ─── SCREEN TRANSITIONS ───
+function openChatScreen() {
+  document.getElementById('orb-screen').classList.add('hidden');
+  const cs = document.getElementById('chat-screen');
+  cs.classList.add('visible');
+  // Welcome message
+  setTimeout(() => addJarvisMsg('Operaciones iniciadas. Todos los sistemas están en línea. ¿Cómo puedo asistirte?'), 500);
+}
+
+function backToOrb() {
+  synth.cancel();
+  document.getElementById('chat-screen').classList.remove('visible');
+  document.getElementById('orb-screen').classList.remove('hidden');
+  setStatus('SISTEMA EN ESPERA');
+  setHint('Di "JARVIS INICIAR OPERACIONES" para abrir el panel completo');
+}
+
+// ─── CHAT ───
+function addJarvisMsg(text) {
+  const msgs = document.getElementById('messages');
+  const el = document.createElement('div');
+  el.className = 'msg jarvis';
+  el.innerHTML = `<div class="msg-avatar">J</div><div class="msg-bubble">${text}</div>`;
+  msgs.appendChild(el);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function addUserMsg(text) {
+  const msgs = document.getElementById('messages');
+  const el = document.createElement('div');
+  el.className = 'msg user';
+  el.innerHTML = `<div class="msg-bubble">${text}</div>`;
+  msgs.appendChild(el);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function showTyping() {
+  const msgs = document.getElementById('messages');
+  const el = document.createElement('div');
+  el.className = 'msg jarvis'; el.id = 'typing-indicator';
+  el.innerHTML = `<div class="msg-avatar">J</div><div class="msg-bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+  msgs.appendChild(el);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function hideTyping() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = ''; input.style.height = 'auto';
+
+  addUserMsg(text);
+  chatHistory.push({ role: 'user', content: text });
+
+  showTyping();
+  document.getElementById('chatStatus').textContent = '● PROCESANDO';
+
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: 'Eres JARVIS, el asistente de IA de Tony Stark. Responde en español. Sé inteligente, preciso y levemente formal pero accesible. Puedes usar listas o formato cuando sea útil.',
+        messages: chatHistory
+      })
+    });
+    const data = await response.json();
+    const reply = data.content?.map(b => b.text || '').join('') || 'Sin respuesta disponible.';
+    hideTyping();
+    addJarvisMsg(reply);
+    chatHistory.push({ role: 'assistant', content: reply });
+    document.getElementById('chatStatus').textContent = '● ONLINE';
+  } catch (e) {
+    hideTyping();
+    addJarvisMsg('Disculpa, hay un problema de conectividad con los servidores.');
+    document.getElementById('chatStatus').textContent = '● ONLINE';
+  }
+}
+
+function handleEnter(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+// ─── CHAT MIC ───
+let chatRecognition = null;
+function toggleChatMic() {
+  if (chatRecording) {
+    stopChatMic();
+  } else {
+    startChatMic();
+  }
+}
+
+function startChatMic() {
+  chatRecognition = createRecognition();
+  if (!chatRecognition) return;
+  chatRecording = true;
+  document.getElementById('chatMicBtn').classList.add('recording');
+
+  chatRecognition.onresult = (e) => {
+    let final = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) final += e.results[i][0].transcript;
+    }
+    if (final) document.getElementById('chatInput').value = final;
+  };
+
+  chatRecognition.onend = () => {
+    chatRecording = false;
+    document.getElementById('chatMicBtn').classList.remove('recording');
+    const val = document.getElementById('chatInput').value.trim();
+    if (val) sendMessage();
+  };
+
+  chatRecognition.onerror = () => {
+    chatRecording = false;
+    document.getElementById('chatMicBtn').classList.remove('recording');
+  };
+
+  chatRecognition.start();
+}
+
+function stopChatMic() {
+  if (chatRecognition) chatRecognition.stop();
+}
+
+// ─── TABS ───
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+}
+
+// ─── TASKS ───
+function addTask() {
+  const input = document.getElementById('taskInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const id = taskCounter++;
+  const item = document.createElement('div');
+  item.className = 'task-item'; item.id = 'task-' + id;
+  item.innerHTML = `
+    <div class="task-check" onclick="toggleTask(${id})"></div>
+    <span class="task-text">${text}</span>
+    <button class="task-del" onclick="deleteTask(${id})">✕</button>`;
+  document.getElementById('taskList').appendChild(item);
+  input.value = '';
+}
+
+function toggleTask(id) {
+  document.getElementById('task-' + id)?.classList.toggle('done');
+}
+function deleteTask(id) {
+  document.getElementById('task-' + id)?.remove();
+}
+
+// ─── REMINDERS ───
+function addReminder() {
+  const text = document.getElementById('reminderText').value.trim();
+  const time = document.getElementById('reminderTime').value;
+  if (!text) return;
+  const item = document.createElement('div');
+  item.className = 'reminder-item';
+  item.innerHTML = `
+    <div class="reminder-icon">🔔</div>
+    <div class="reminder-info">
+      <div class="reminder-title">${text}</div>
+      <div class="reminder-time">${time || 'Sin hora'} · HOY</div>
+    </div>
+    <button class="reminder-del" onclick="this.parentElement.remove()">✕</button>`;
+  document.getElementById('reminderList').appendChild(item);
+  document.getElementById('reminderText').value = '';
+  document.getElementById('reminderTime').value = '';
+}
+
+// ─── MAP ───
+function openMap() {
+  const q = document.getElementById('mapInput').value.trim();
+  if (q) openGoogleMaps(q);
+}
+function openGoogleMaps(query) {
+  const q = query || document.getElementById('mapInput').value.trim() || 'Madrid';
+  window.open('https://maps.google.com/?q=' + encodeURIComponent(q), '_blank');
+}
+
+// ─── INIT ───
+window.speechSynthesis.onvoiceschanged = () => {};
+setTimeout(() => {
+  setStatus('SISTEMA EN ESPERA');
+  setHint('Di "JARVIS INICIAR OPERACIONES" para abrir el panel completo');
+}, 500);
+</script>
+</body>
+</html>
